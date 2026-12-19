@@ -183,7 +183,7 @@
   background-image: var(--gradient-sky);
 }
 
-/* Printing: only the print sheet is shown, as a clean A4 page. */
+/* Printing: show only the selected sheet; bills use narrow thermal paper. */
 #print-root {
   position: fixed;
   left: -10000px;
@@ -192,9 +192,19 @@
   background: white;
 }
 
+#print-root[data-print-format="receipt"] {
+  width: 80mm;
+  max-width: 80mm;
+}
+
 @page {
   size: A4;
   margin: 12mm;
+}
+
+@page receipt {
+  size: 80mm auto;
+  margin: 0;
 }
 
 @media print {
@@ -215,6 +225,18 @@
     width: 100%;
     display: block !important;
     print-color-adjust: exact;
+  }
+
+  #print-root[data-print-format="receipt"] {
+    page: receipt;
+    width: 80mm;
+    max-width: 80mm;
+    margin: 0;
+  }
+
+  #print-root[data-print-format="receipt"] .receipt-sheet {
+    width: 80mm;
+    max-width: 80mm;
   }
 
   tr,

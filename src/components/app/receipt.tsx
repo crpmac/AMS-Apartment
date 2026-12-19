@@ -1,5 +1,4 @@
-import logo from "@/assets/cinna-crown.png";
-import { computeBill, HOW_EN, HOW_TL } from "@/data/billing";
+import { computeBill } from "@/data/billing";
 import { fmtDate, fmtPeriod, num, peso } from "@/data/format";
 import type { Bill } from "@/data/types";
 import { cn } from "@/lib/utils";
@@ -59,31 +58,27 @@ function Meter({
 }) {
   const used = Math.round((curr - prev) * 100) / 100;
   return (
-    <div className="avoid-break rounded-xl border border-border bg-muted/50 p-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-base font-extrabold">{title}</h3>
-        <span className="text-lg font-extrabold tabular-nums">{peso(charge)}</span>
+    <section className="avoid-break border-b border-dashed border-black py-1.5">
+      <div className="flex items-baseline justify-between gap-2 font-bold">
+        <h3>{title}</h3>
+        <span className="tabular-nums">{peso(charge)}</span>
       </div>
-      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-sm tabular-nums">
-        <dt className="text-muted-foreground">Used</dt>
-        <dd>
-          {num(curr)} − {num(prev)} = <b>{num(used)} {unit}</b>
-        </dd>
-        <dt className="text-muted-foreground">Charge</dt>
-        <dd>
-          {num(used)} {unit} × {peso(rate)} = <b>{peso(raw)}</b>
-        </dd>
-        {rounded && raw !== charge ? (
-          <>
-            <dt className="text-muted-foreground">Rounded</dt>
-            <dd>
-              <b>{peso(charge)}</b> (nearest peso)
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      {note ? <p className="mt-1 text-sm italic text-muted-foreground">{note}</p> : null}
-    </div>
+      <div className="mt-0.5 flex justify-between gap-2 text-[10px] tabular-nums">
+        <span>Reading {num(prev)} → {num(curr)}</span>
+        <span>{num(used)} {unit}</span>
+      </div>
+      <div className="flex justify-between gap-2 text-[10px] tabular-nums">
+        <span>{num(used)} {unit} × {peso(rate)}</span>
+        <span>{peso(raw)}</span>
+      </div>
+      {rounded && raw !== charge ? (
+        <div className="flex justify-between gap-2 text-[10px]">
+          <span>Rounded to nearest peso</span>
+          <b>{peso(charge)}</b>
+        </div>
+      ) : null}
+      {note ? <p className="mt-1 text-[10px]">{note}</p> : null}
+    </section>
   );
 }
 
@@ -101,50 +96,47 @@ export function Receipt({
   const c = computeBill(bill);
   const paid = bill.status === "paid";
   return (
-    <article className={cn("relative bg-card text-foreground", className)} aria-label="Bill receipt">
-      <header className="flex items-center gap-3 border-b-2 border-primary pb-3">
-        <img src={logo} alt="" className="h-12 w-auto shrink-0" />
-        <div className="min-w-0 flex-1">
-          <p className="text-xl font-extrabold leading-tight text-primary">{businessName}</p>
-          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-            Billing statement
-          </p>
-        </div>
-        <div
-          className={cn(
-            "shrink-0 -rotate-6 rounded-lg border-[3px] px-2.5 py-0.5 text-lg font-black tracking-wider",
-            paid ? "border-success text-success" : "border-destructive text-destructive",
-          )}
-        >
-          {paid ? "PAID" : "UNPAID"}
-        </div>
+    <article
+      className={cn(
+        "receipt-sheet mx-auto box-border w-full max-w-[80mm] bg-white p-3 font-mono text-[11px] leading-snug text-black",
+        className,
+      )}
+      aria-label="Bill receipt"
+    >
+      <header className="border-b border-dashed border-black pb-2 text-center">
+        <p className="break-words text-base font-bold uppercase leading-tight">{businessName}</p>
+        <p className="mt-1 text-[10px] font-bold tracking-widest">BILL / PAYMENT RECEIPT</p>
+        <p className="mt-1 text-xs font-bold">{paid ? "PAID" : "UNPAID"}</p>
       </header>
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-base">
-        <div>
-          <dt className="text-sm text-muted-foreground">Tenant</dt>
-          <dd className="font-bold">{bill.tenantName || "—"}</dd>
+      <dl className="my-2 space-y-1 border-b border-dashed border-black pb-2">
+        <div className="grid grid-cols-[54px_1fr] gap-1">
+          <dt className="font-bold">Tenant</dt>
+          <dd className="break-words">{bill.tenantName || "—"}</dd>
         </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">Unit</dt>
-          <dd className="font-bold">{bill.unitName || "—"}</dd>
+        <div className="grid grid-cols-[54px_1fr] gap-1">
+          <dt className="font-bold">Unit</dt>
+          <dd className="break-words">{bill.unitName || "—"}</dd>
         </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">Period</dt>
-          <dd className="font-bold">
+        <div className="grid grid-cols-[54px_1fr] gap-1">
+          <dt className="font-bold">Period</dt>
+          <dd className="break-words">
             {bill.periodFrom && bill.periodTo ? fmtPeriod(bill.periodFrom, bill.periodTo) : "—"}
           </dd>
         </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">Date issued</dt>
-          <dd className="font-bold">
-            {fmtDate(bill.issuedDate)}
-            {paid && bill.paidDate ? ` · Paid ${fmtDate(bill.paidDate)}` : ""}
-          </dd>
+        <div className="grid grid-cols-[54px_1fr] gap-1">
+          <dt className="font-bold">Issued</dt>
+          <dd>{fmtDate(bill.issuedDate)}</dd>
         </div>
+        {paid && bill.paidDate ? (
+          <div className="grid grid-cols-[54px_1fr] gap-1">
+            <dt className="font-bold">Paid</dt>
+            <dd>{fmtDate(bill.paidDate)}</dd>
+          </div>
+        ) : null}
       </dl>
 
-      <div className="mt-3 grid gap-2">
+      <div>
         <Meter
           title="Electricity"
           prev={bill.elecPrev}
@@ -169,41 +161,36 @@ export function Receipt({
         />
       </div>
 
-      <table className="avoid-break mt-3 w-full text-base tabular-nums">
+      <table className="avoid-break mt-1 w-full table-fixed text-[11px] tabular-nums">
         <tbody>
           <tr>
-            <td className="py-0.5">Rent</td>
-            <td className="py-0.5 text-right">{peso(bill.rent)}</td>
+            <td className="break-words py-0.5">Rent</td>
+            <td className="w-24 py-0.5 text-right">{peso(bill.rent)}</td>
           </tr>
           <tr>
-            <td className="py-0.5">Electricity</td>
+            <td className="break-words py-0.5">Electricity</td>
             <td className="py-0.5 text-right">{peso(c.elecCharge)}</td>
           </tr>
           <tr>
-            <td className="py-0.5">Water</td>
+            <td className="break-words py-0.5">Water</td>
             <td className="py-0.5 text-right">{peso(c.waterCharge)}</td>
           </tr>
           {bill.extras.map((e) => (
             <tr key={e.id}>
-              <td className="py-0.5">{e.description || "Extra charge"}</td>
+              <td className="break-words py-0.5">{e.description || "Extra charge"}</td>
               <td className="py-0.5 text-right">{peso(e.amount)}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
-          <tr className="border-t-2 border-primary">
-            <td className="pt-2 text-lg font-extrabold">TOTAL DUE</td>
-            <td className="pt-2 text-right text-2xl font-black text-primary" data-testid="receipt-total">
+          <tr className="border-t border-dashed border-black">
+            <td className="pt-2 font-bold">TOTAL DUE</td>
+            <td className="pt-2 text-right text-base font-black" data-testid="receipt-total">
               {peso(c.total)}
             </td>
           </tr>
         </tfoot>
       </table>
-
-      <footer className="mt-3 border-t border-dashed pt-2 text-xs leading-snug text-muted-foreground">
-        <p>{HOW_EN}</p>
-        <p>{HOW_TL}</p>
-      </footer>
     </article>
   );
 }

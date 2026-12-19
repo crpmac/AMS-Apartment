@@ -200,11 +200,6 @@ export function draftToInput(draft: BillDraft): BillInput {
   };
 }
 
-export const HOW_EN =
-  "How it is computed: Used = Current reading − Previous reading. Charge = Used × Rate.";
-export const HOW_TL =
-  "Paano kinompute: Nagamit = Kasalukuyang reading − Nakaraang reading. Singil = Nagamit × Rate.";
-
 /** Plain text version of a bill, for pasting into Messenger or SMS. */
 export function billText(bill: Bill, businessName: string): string {
   const c = computeBill(bill);
@@ -222,9 +217,6 @@ export function billText(bill: Bill, businessName: string): string {
     "",
     `TOTAL DUE: ${peso(bill.total)}`,
     bill.status === "paid" ? `Status: PAID (${fmtDate(bill.paidDate)})` : "Status: UNPAID",
-    "",
-    HOW_EN,
-    HOW_TL,
   ];
   return lines.join("\n");
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { checkData, setUnitArchived, unitDeleteBlocker, tenantDeleteBlocker, moveOutTenant, activeTenantOf } from "@/data/actions";
-import { computeBill, validateBill } from "@/data/billing";
+import { billText, computeBill, validateBill } from "@/data/billing";
 import type { BillDraft } from "@/data/billing";
 import { sampleData } from "@/data/sample";
 import type { Bill } from "@/data/types";
@@ -45,6 +45,16 @@ const previous: Bill = {
   rent: 5000, extras: [], roundUtilities: true, elecCharge: 1200, waterCharge: 350, total: 6550,
   status: "paid", paidDate: "2026-11-03", issuedDate: "2026-11-01", createdAt: "2026-11-01",
 };
+
+describe("bill text", () => {
+  it("omits calculation notes from the shareable bill", () => {
+    const text = billText(previous, "AMS Apartment");
+
+    expect(text).not.toContain("How it is computed:");
+    expect(text).not.toContain("Paano kinompute:");
+  });
+});
+
 const draft: BillDraft = {
   tenantId: "t1", periodFrom: "2026-11-01", periodTo: "2026-12-01",
   elecPrev: 1000, elecCurr: 1100, elecRate: 12, waterPrev: 50, waterCurr: 60, waterRate: 35,

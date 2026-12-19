@@ -3,7 +3,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3,
   Building2,
-  CircleCheck,
   FilePlus2,
   LayoutDashboard,
   Lock,
@@ -65,10 +64,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <SidebarMenu className="gap-1">
                   {pages.map((page) => (
                     <SidebarMenuItem key={page.to}>
-                      <SidebarMenuButton asChild size="lg" isActive={path === page.to} tooltip={page.title}>
+                      <SidebarMenuButton
+                        asChild
+                        size="lg"
+                        isActive={path === page.to}
+                        tooltip={page.title}
+                        className="group-data-[collapsible=icon]:justify-center"
+                      >
                         <Link to={page.to}>
                           <page.icon />
-                          <span>{page.title}</span>
+                          <span className="group-data-[collapsible=icon]:hidden">{page.title}</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -85,9 +90,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" tooltip="Lock app" onClick={lock}>
+                <SidebarMenuButton
+                  size="lg"
+                  tooltip="Lock app"
+                  onClick={lock}
+                  className="group-data-[collapsible=icon]:justify-center"
+                >
                   <Lock />
-                  <span>Lock app</span>
+                  <span className="group-data-[collapsible=icon]:hidden">Lock app</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -99,9 +109,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SidebarTrigger className="h-10 w-10" />
             <p className="min-w-0 flex-1 truncate text-lg font-extrabold text-foreground">
               {data.settings.businessName}
-            </p>
-            <p className="flex shrink-0 items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-sm font-bold text-success-foreground">
-              <CircleCheck className="size-4" /> Saved on this computer
             </p>
           </header>
           <main className="mx-auto w-full max-w-[1500px] flex-1 p-5 lg:p-6">{children}</main>

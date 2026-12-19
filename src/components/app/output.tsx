@@ -31,10 +31,14 @@ export function billFileName(bill: Bill) {
 export function OutputProvider({ children }: { children: ReactNode }) {
   const { data } = useStore();
   const [sheet, setSheet] = useState<ReactNode>(null);
+  const [printFormat, setPrintFormat] = useState<"page" | "receipt">("page");
   const root = useRef<HTMLDivElement>(null);
 
-  const show = useCallback(async (node: ReactNode) => {
-    flushSync(() => setSheet(node));
+  const show = useCallback(async (node: ReactNode, format: "page" | "receipt" = "page") => {
+    flushSync(() => {
+      setSheet(node);
+      setPrintFormat(format);
+    });
     const el = root.current;
     if (!el) throw new Error("Print sheet is not ready");
     await imagesReady(el);
@@ -47,7 +51,6 @@ export function OutputProvider({ children }: { children: ReactNode }) {
         bill={bill}
         businessName={data.settings.businessName}
         last={lastUsageFor(data.bills, bill.tenantId, bill.id, bill.periodFrom)}
-        className="p-8"
       />
     );
     return {
@@ -56,24 +59,22 @@ export function OutputProvider({ children }: { children: ReactNode }) {
         window.print();
       },
       async printBill(bill) {
-        await show(billSheet(bill));
+        await show(billSheet(bill), "receipt");
         window.print();
       },
       async pdfBill(bill) {
         try {
-          const el = await show(billSheet(bill));
+          const el = await show(billSheet(bill), "receipt");
           await document.fonts.ready;
           const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
             import("html2canvas-pro"),
             import("jspdf"),
           ]);
           const canvas = await html2canvas(el, { scale: 2, backgroundColor: "#ffffff" });
-          const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
-          const maxW = 190;
-          const maxH = 277;
-          const ratio = canvas.height / canvas.width;
-          const w = ratio * maxW > maxH ? maxH / ratio : maxW;
-          pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", (210 - w) / 2, 10, w, w * ratio);
+          const widthMm = 80;
+          const heightMm = (canvas.height / canvas.width) * widthMm;
+          const pdf = new jsPDF({ unit: "mm", format: [widthMm, heightMm], compress: true });
+          pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, widthMm, heightMm);
           pdf.save(billFileName(bill));
           toast.success("PDF saved to your Downloads folder.");
         } catch (error) {
@@ -88,7 +89,7 @@ export function OutputProvider({ children }: { children: ReactNode }) {
     <OutputContext.Provider value={output}>
       {children}
       {createPortal(
-        <div id="print-root" ref={root} aria-hidden="true">
+        <div id="print-root" ref={root} data-print-format={printFormat} aria-hidden="true">
           {sheet}
         </div>,
         document.body,
