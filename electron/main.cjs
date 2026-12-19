@@ -402,6 +402,7 @@ function createWindow() {
 
   window.once("ready-to-show", () => window.show());
 
+  window.webContents.on("page-title-updated", (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, url) => {
     if (!isAllowedAppPage(url)) event.preventDefault();
