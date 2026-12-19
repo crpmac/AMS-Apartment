@@ -91,5 +91,37 @@
     "vite-tsconfig-paths": "^6.0.2",
     "vitest": "^4.1.12",
     "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "com.ams.apartment",
+    "productName": "AMS Apartment",
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "artifactName": "AMS-Apartment-Setup-${version}.exe",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    }
   }
 }
