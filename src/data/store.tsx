@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 
 import { sampleData } from "./sample";
 import { localAdapter } from "./storage";
@@ -29,6 +30,12 @@ export function DataProvider({
   const [data, setData] = useState<AppData | null>(null);
   const [locked, setLocked] = useState(true);
   const loaded = useRef(false);
+  const pendingSave = useRef<AppData | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const lastSaveError = useRef<unknown>(null);
+  const latestData = useRef(data);
+  latestData.current = data;
 
   useEffect(() => {
     let cancelled = false;
@@ -36,15 +43,86 @@ export function DataProvider({
       if (cancelled) return;
       setData(stored ?? sampleData());
       loaded.current = true;
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      console.error("Could not load AMS Apartment data.", error);
+      toast.error("Data could not be loaded. The saved database could not be read.");
     });
     return () => {
       cancelled = true;
     };
   }, [adapter]);
 
+  const flushPendingSave = useCallback(async () => {
+    if (saveTimer.current !== null) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const snapshot = pendingSave.current;
+    const savedPending = Boolean(snapshot);
+    if (snapshot) {
+      pendingSave.current = null;
+      const saving = saveQueue.current.then(async () => {
+        await adapter.save(snapshot);
+        lastSaveError.current = null;
+      });
+      saveQueue.current = saving.catch(() => {
+        pendingSave.current = pendingSave.current ?? snapshot;
+        lastSaveError.current = new Error("The data save failed.");
+        toast.error("Data could not be saved. Your changes are still in memory.");
+      });
+      await saving;
+    }
+    await saveQueue.current;
+    if (lastSaveError.current) throw lastSaveError.current;
+    return savedPending;
+  }, [adapter]);
+
   useEffect(() => {
-    if (data && loaded.current) void adapter.save(data);
-  }, [adapter, data]);
+    if (!data || !loaded.current) return;
+    pendingSave.current = data;
+    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      void flushPendingSave().catch(() => {});
+    }, 200);
+    return () => {
+      if (saveTimer.current !== null) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+    };
+  }, [data, flushPendingSave]);
+
+  useEffect(() => {
+    const flushOnHide = () => {
+      if (document.visibilityState === "hidden") {
+        void flushPendingSave().catch(() => {});
+      }
+    };
+    const flushOnPageHide = () => {
+      void flushPendingSave().catch(() => {});
+    };
+    const flushBeforeClose = () => {
+      void flushPendingSave()
+        .then(async (savedPending) => {
+          if (!savedPending && latestData.current) {
+            await adapter.save(latestData.current);
+          } else if (!savedPending && window.ams?.db) {
+            await window.ams.db.getPath();
+          }
+        })
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", flushOnHide);
+    window.addEventListener("pagehide", flushOnPageHide);
+    window.addEventListener("ams:flush-before-close", flushBeforeClose);
+    return () => {
+      document.removeEventListener("visibilitychange", flushOnHide);
+      window.removeEventListener("pagehide", flushOnPageHide);
+      window.removeEventListener("ams:flush-before-close", flushBeforeClose);
+    };
+  }, [adapter, flushPendingSave]);
 
   const mutate = useCallback((change: (d: AppData) => AppData) => {
     setData((prev) => (prev ? change(prev) : prev));

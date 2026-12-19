@@ -14,6 +14,7 @@ import { LockScreen, Splash } from "@/components/app/lock-screen";
 import { OutputProvider } from "@/components/app/output";
 import { Toaster } from "@/components/ui/sonner";
 import { DataProvider, useStore } from "@/data/store";
+import { getAdapter } from "@/data/storage";
 
 function NotFoundComponent() {
   return (
@@ -108,7 +109,7 @@ function RootComponent() {
   return (
     <>
       {createPortal(<HeadContent />, document.head)}
-      <DataProvider fallback={<Splash />}>
+      <DataProvider adapter={getAdapter()} fallback={<Splash />}>
         <ConfirmProvider>
           <OutputProvider>
             <Gate />

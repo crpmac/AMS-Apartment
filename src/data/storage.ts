@@ -26,3 +26,28 @@ export const localAdapter: StorageAdapter = {
     window.localStorage.setItem(KEY, JSON.stringify(data));
   },
 };
+
+export const sqliteAdapter: StorageAdapter = {
+  async load() {
+    const stored = await window.ams!.db.load();
+    if (stored) return stored;
+
+    const legacy = await localAdapter.load();
+    if (legacy) {
+      await window.ams!.db.save(legacy);
+      return legacy;
+    }
+    return null;
+  },
+  async save(data) {
+    await window.ams!.db.save(data);
+  },
+};
+
+export function getAdapter(): StorageAdapter {
+  if (window.ams?.db) return sqliteAdapter;
+  if (navigator.userAgent.includes("Electron/")) {
+    throw new Error("The AMS Apartment database bridge is unavailable.");
+  }
+  return localAdapter;
+}
