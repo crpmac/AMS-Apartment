@@ -108,4 +108,13 @@ describe("units and tenants", () => {
     const broken = { ...d, bills: d.bills.map((b, i) => (i === 0 ? { ...b, total: b.total + 10 } : b)) };
     expect(checkData(broken)).toHaveLength(1);
   });
+
+  it("reports duplicate bills for the same tenant and period", () => {
+    const first = d.bills[0]!;
+    const duplicate = { ...first, id: "duplicate-bill" };
+
+    expect(checkData({ ...d, bills: [...d.bills, duplicate] })).toContain(
+      `More than one bill exists for ${first.tenantName} (${first.periodFrom} to ${first.periodTo}).`,
+    );
+  });
 });

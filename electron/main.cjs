@@ -1,6 +1,8 @@
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { app, BrowserWindow, Menu, session, dialog, ipcMain } = require("electron");
+const fs = require("node:fs");
+const crypto = require("node:crypto");
+const { app, BrowserWindow, Menu, session, dialog, ipcMain, shell } = require("electron");
 const { openDatabase } = require("./db.cjs");
 
 const DEV_URL = "http://localhost:5173";
@@ -107,6 +109,107 @@ function registerDatabaseIpc() {
     }
     return database.getPath();
   });
+  ipcMain.handle("db:reveal", (event) => {
+    validateIpcSender(event);
+    shell.showItemInFolder(database.getPath());
+    return { ok: true };
+  });
+  ipcMain.handle("backup:save", async (event, text, suggestedName) => {
+    validateIpcSender(event);
+    if (typeof text !== "string" || typeof suggestedName !== "string") {
+      return { ok: false, error: "The backup content or file name is invalid." };
+    }
+    if (Buffer.byteLength(text, "utf8") > 50 * 1024 * 1024) {
+      return { ok: false, error: "The backup is larger than the 50 MB limit." };
+    }
+    try {
+      await database.flush();
+      const fileName = path.basename(suggestedName).toLowerCase().endsWith(".json")
+        ? path.basename(suggestedName)
+        : `${path.basename(suggestedName)}.json`;
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: "Save AMS Apartment backup",
+        defaultPath: path.join(app.getPath("documents"), fileName),
+        filters: [{ name: "JSON files", extensions: ["json"] }],
+        properties: ["showOverwriteConfirmation"],
+      });
+      if (result.canceled || !result.filePath) return { canceled: true };
+      await writeAtomically(result.filePath, text);
+      return { ok: true, path: result.filePath };
+    } catch (error) {
+      return { ok: false, error: `The backup could not be saved: ${error.message}` };
+    }
+  });
+  ipcMain.handle("backup:open", async (event) => {
+    validateIpcSender(event);
+    try {
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: "Restore AMS Apartment backup",
+        defaultPath: app.getPath("documents"),
+        filters: [{ name: "JSON files", extensions: ["json"] }],
+        properties: ["openFile"],
+      });
+      if (result.canceled || result.filePaths.length === 0) return { canceled: true };
+      const filePath = result.filePaths[0];
+      const stats = await fs.promises.stat(filePath);
+      if (stats.size > 50 * 1024 * 1024) {
+        return { ok: false, error: "This file is larger than the 50 MB limit." };
+      }
+      const text = await fs.promises.readFile(filePath, "utf8");
+      if (Buffer.byteLength(text, "utf8") > 50 * 1024 * 1024) {
+        return { ok: false, error: "This file is larger than the 50 MB limit." };
+      }
+      return { ok: true, text, name: path.basename(filePath) };
+    } catch (error) {
+      return { ok: false, error: `The file could not be opened: ${error.message}` };
+    }
+  });
+  ipcMain.handle("backup:safetyCopy", async (event, text) => {
+    validateIpcSender(event);
+    if (typeof text !== "string" || Buffer.byteLength(text, "utf8") > 50 * 1024 * 1024) {
+      return { ok: false, error: "The current data could not be copied safely." };
+    }
+    try {
+      const folder = path.join(app.getPath("userData"), "data", "before-restore");
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const filePath = path.join(
+        folder,
+        `before-restore-${timestamp}-${crypto.randomBytes(3).toString("hex")}.json`,
+      );
+      await writeAtomically(filePath, text);
+      const entries = (await fs.promises.readdir(folder, { withFileTypes: true }))
+        .filter((entry) => entry.isFile() && /^before-restore-.*\.json$/i.test(entry.name))
+        .map((entry) => path.join(folder, entry.name));
+      const newestFirst = await Promise.all(
+        entries.map(async (entryPath) => ({
+          filePath: entryPath,
+          modifiedAt: (await fs.promises.stat(entryPath)).mtimeMs,
+        })),
+      );
+      newestFirst.sort((a, b) => b.modifiedAt - a.modifiedAt);
+      await Promise.all(newestFirst.slice(3).map((entry) => fs.promises.unlink(entry.filePath)));
+      return { ok: true, path: filePath };
+    } catch (error) {
+      return { ok: false, error: `The safety copy could not be written: ${error.message}` };
+    }
+  });
+}
+
+async function writeAtomically(filePath, text) {
+  const directory = path.dirname(filePath);
+  const temporaryPath = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(8).toString("hex")}`;
+  await fs.promises.mkdir(directory, { recursive: true });
+  try {
+    await fs.promises.writeFile(temporaryPath, text, { encoding: "utf8", flag: "wx" });
+    await fs.promises.rename(temporaryPath, filePath);
+  } catch (error) {
+    try {
+      await fs.promises.unlink(temporaryPath);
+    } catch (cleanupError) {
+      if (cleanupError.code !== "ENOENT") throw cleanupError;
+    }
+    throw error;
+  }
 }
 
 function closeWindowAfterFlush(sender) {

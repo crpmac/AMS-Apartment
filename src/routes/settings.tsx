@@ -1,14 +1,14 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CircleCheck, Download, ShieldCheck, Sparkles, Trash2, TriangleAlert, Upload } from "lucide-react";
+import { CircleCheck, Download, FolderOpen, ShieldCheck, Sparkles, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { useConfirm } from "@/components/app/confirm";
 import { downloadFile, Field, NumField, PageHeader, Panel, PanelTitle, toNum } from "@/components/app/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { checkData, clearAll, parseBackup, restoreBackup, toBackup, updateSettings } from "@/data/actions";
+import { checkData, clearAll, parseBackup, restoreBackup, serializeBackup, updateSettings } from "@/data/actions";
 import { fmtDate, todayISO } from "@/data/format";
 import { sampleData } from "@/data/sample";
 import { useStore } from "@/data/store";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/settings")({
 });
 
 function SettingsPage() {
-  const { data, mutate } = useStore();
+  const { data, mutate, replaceData, persistNow } = useStore();
   const confirm = useConfirm();
   const s = data.settings;
 
@@ -32,7 +32,18 @@ function SettingsPage() {
   const [again, setAgain] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[] | null>(null);
+  const [dataPath, setDataPath] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!window.ams?.db) return;
+    void window.ams.db.getPath()
+      .then(setDataPath)
+      .catch((error: unknown) => {
+        console.error("Could not read the database path.", error);
+        toast.error("The data file location could not be read.");
+      });
+  }, []);
 
   const saveGeneral = (e: FormEvent) => {
     e.preventDefault();
@@ -61,29 +72,122 @@ function SettingsPage() {
     toast.success("Password changed.");
   };
 
-  const backup = () => {
+  const backup = async () => {
     const now = new Date().toISOString();
-    downloadFile(JSON.stringify(toBackup(data, now), null, 2), `ams-apartment-backup-${todayISO()}.json`, "application/json");
-    mutate((d) => updateSettings(d, { lastBackupAt: now }));
-    toast.success("Backup file saved to your Downloads folder. Keep a copy on a USB drive too.");
+    const suggestedName = `AMS-Backup-${todayISO()}.json`;
+    try {
+      const text = await serializeBackup(data, now);
+      if (window.ams?.backup) {
+        await persistNow();
+        const result = await window.ams.backup.save(text, suggestedName);
+        if ("canceled" in result) return;
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        await replaceData((currentData) => updateSettings(currentData, { lastBackupAt: now }));
+        toast.success(`Backup saved as ${result.path.split(/[\\/]/).pop()}.`);
+        return;
+      }
+
+      downloadFile(text, `ams-apartment-backup-${todayISO()}.json`, "application/json");
+      mutate((d) => updateSettings(d, { lastBackupAt: now }));
+      toast.success("Backup file saved to your Downloads folder. Keep a copy on a USB drive too.");
+    } catch (error) {
+      console.error("Could not create an AMS Apartment backup.", error);
+      toast.error("The backup could not be created. Please try again.");
+    }
   };
 
-  const restore = async (file: File) => {
-    const parsed = parseBackup(await file.text());
+  const restore = async (text: string, fileName: string) => {
+    const parsed = await parseBackup(text);
     if (!parsed) {
-      toast.error("That file is not an AMS Apartment backup.");
+      toast.error("This file is not a valid, unchanged AMS Apartment backup.");
       return;
     }
+    const exportedDate = parsed.exportedAt
+      ? `from ${fmtDate(parsed.exportedAt.slice(0, 10))}`
+      : "with no recorded date";
     const ok = await confirm({
       title: "Restore from this backup?",
-      message: `This replaces everything in the app now with the backup from ${fmtDate(parsed.exportedAt.slice(0, 10))} (${parsed.units.length} units, ${parsed.tenants.length} tenants, ${parsed.bills.length} bills, ${parsed.expenses.length} expenses). Your password stays the same.`,
+      message: (
+        <>
+          This replaces everything in the app now with “{fileName}”, {exportedDate} (
+          {parsed.units.length} units, {parsed.tenants.length} tenants, {parsed.bills.length} bills,{" "}
+          {parsed.expenses.length} expenses). Your password stays the same.
+          {window.ams?.backup ? (
+            <>
+              <br />
+              A safety copy of your current data will be kept.
+            </>
+          ) : null}
+        </>
+      ),
       confirmLabel: "Replace my data",
       danger: true,
     });
     if (!ok) return;
-    mutate((d) => restoreBackup(d, parsed));
-    setProblems(null);
-    toast.success("Backup restored.");
+    try {
+      if (window.ams?.backup && window.ams.db) {
+        await persistNow();
+        const currentData = await window.ams.db.load();
+        if (!currentData) throw new Error("The current database has no saved data to protect.");
+        const safetyCopy = await window.ams.backup.safetyCopy(JSON.stringify(currentData, null, 2));
+        if (!safetyCopy.ok) {
+          toast.error(safetyCopy.error);
+          return;
+        }
+      }
+      await replaceData((currentData) => restoreBackup(currentData, parsed));
+      setBusiness(parsed.settings.businessName);
+      setElec(String(parsed.settings.defaultElectricRate));
+      setWater(String(parsed.settings.defaultWaterRate));
+      setProblems(null);
+      toast.success("Backup restored.");
+    } catch (error) {
+      console.error("Could not restore the AMS Apartment backup.", error);
+      toast.error("The backup could not be restored. Your current data was left unchanged.");
+    }
+  };
+
+  const openRestore = async () => {
+    if (!window.ams?.backup) {
+      fileInput.current?.click();
+      return;
+    }
+    try {
+      const result = await window.ams.backup.open();
+      if ("canceled" in result) return;
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      await restore(result.text, result.name);
+    } catch (error) {
+      console.error("Could not open an AMS Apartment backup.", error);
+      toast.error("The backup file could not be opened.");
+    }
+  };
+
+  const revealDataFile = async () => {
+    try {
+      const result = await window.ams?.db.reveal();
+      if (!result?.ok) toast.error("The data file could not be shown in File Explorer.");
+    } catch (error) {
+      console.error("Could not reveal the database file.", error);
+      toast.error("The data file could not be shown in File Explorer.");
+    }
+  };
+
+  const runDataCheck = async () => {
+    try {
+      await persistNow();
+      const savedData = window.ams?.db ? await window.ams.db.load() : null;
+      setProblems(checkData(savedData ?? data));
+    } catch (error) {
+      console.error("Could not check the saved data.", error);
+      toast.error("The saved data could not be checked.");
+    }
   };
 
   const clear = async () => {
@@ -168,7 +272,7 @@ function SettingsPage() {
             <Button onClick={backup}>
               <Download /> Save backup file
             </Button>
-            <Button variant="outline" onClick={() => fileInput.current?.click()}>
+            <Button variant="outline" onClick={() => void openRestore()}>
               <Upload /> Restore from backup
             </Button>
             <input
@@ -180,12 +284,27 @@ function SettingsPage() {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) void restore(file);
+                if (file) {
+                  void file.text()
+                    .then((text) => restore(text, file.name))
+                    .catch((error: unknown) => {
+                      console.error("Could not read the selected backup file.", error);
+                      toast.error("The backup file could not be read.");
+                    });
+                }
               }}
             />
-            <Button variant="outline" onClick={() => setProblems(checkData(data))}>
+            <Button variant="outline" onClick={() => void runDataCheck()}>
               <ShieldCheck /> Check data
             </Button>
+            {window.ams?.db ? (
+              <div className="flex min-w-0 flex-col items-start gap-1">
+                <Button variant="outline" onClick={() => void revealDataFile()}>
+                  <FolderOpen /> Show data file
+                </Button>
+                <p className="max-w-full break-all text-xs text-muted-foreground">{dataPath}</p>
+              </div>
+            ) : null}
           </div>
 
           {problems === null ? null : problems.length === 0 ? (

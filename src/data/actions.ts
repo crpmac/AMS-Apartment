@@ -129,7 +129,8 @@ export function clearAll(d: AppData): AppData {
 export interface BackupFile {
   app: "AMS Apartment";
   version: 1;
-  exportedAt: string;
+  exportedAt?: string;
+  checksum?: string;
   units: Unit[];
   tenants: Tenant[];
   bills: Bill[];
@@ -151,20 +152,184 @@ export function toBackup(d: AppData, exportedAt: string): BackupFile {
   };
 }
 
-/** Reads a backup file's text. Returns null when it is not an AMS Apartment backup. */
-export function parseBackup(text: string): BackupFile | null {
-  try {
-    const raw = JSON.parse(text) as Partial<BackupFile> | null;
-    if (!raw || raw.app !== "AMS Apartment") return null;
-    if (
-      !Array.isArray(raw.units) ||
-      !Array.isArray(raw.tenants) ||
-      !Array.isArray(raw.bills) ||
-      !Array.isArray(raw.expenses)
-    ) {
-      return null;
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const entries = Object.keys(record)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`);
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+async function backupChecksum(payload: Omit<BackupFile, "checksum">): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(stableStringify(payload)),
+  );
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `sha256:${hex}`;
+}
+
+export async function serializeBackup(d: AppData, exportedAt: string): Promise<string> {
+  const payload = toBackup(d, exportedAt);
+  const checksum = await backupChecksum(payload);
+  return JSON.stringify({ ...payload, checksum }, null, 2);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || isString(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function hasUniqueIds(value: unknown): value is Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  return value.every((record) => {
+    if (!isRecord(record) || !isString(record["id"]) || !record["id"] || ids.has(record["id"])) {
+      return false;
     }
-    return raw as BackupFile;
+    ids.add(record["id"]);
+    return true;
+  });
+}
+
+function isValidBackupPayload(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & BackupFile {
+  const settings = value["settings"];
+  if (
+    value["app"] !== "AMS Apartment" ||
+    value["version"] !== 1 ||
+    (value["exportedAt"] !== undefined && !isString(value["exportedAt"])) ||
+    !hasUniqueIds(value["units"]) ||
+    !hasUniqueIds(value["tenants"]) ||
+    !hasUniqueIds(value["bills"]) ||
+    !hasUniqueIds(value["expenses"]) ||
+    !isRecord(settings)
+  ) {
+    return false;
+  }
+
+  if (
+    !isString(settings["businessName"]) ||
+    !isFiniteNumber(settings["defaultElectricRate"]) ||
+    !isFiniteNumber(settings["defaultWaterRate"]) ||
+    !isNullableString(settings["lastBackupAt"]) ||
+    typeof settings["isSample"] !== "boolean"
+  ) {
+    return false;
+  }
+
+  const validUnit = (raw: unknown) => {
+    if (!isRecord(raw)) return false;
+    return (
+      isString(raw["name"]) &&
+      isFiniteNumber(raw["defaultRent"]) &&
+      isString(raw["notes"]) &&
+      typeof raw["archived"] === "boolean" &&
+      isString(raw["createdAt"])
+    );
+  };
+  const validTenant = (raw: unknown) => {
+    if (!isRecord(raw)) return false;
+    return (
+      isString(raw["name"]) &&
+      isNullableString(raw["unitId"]) &&
+      isString(raw["contact"]) &&
+      isString(raw["moveInDate"]) &&
+      isNullableString(raw["moveOutDate"]) &&
+      isFiniteNumber(raw["monthlyRent"]) &&
+      isFiniteNumber(raw["electricRate"]) &&
+      isFiniteNumber(raw["waterRate"]) &&
+      isFiniteNumber(raw["deposit"]) &&
+      isString(raw["notes"]) &&
+      (raw["status"] === "active" || raw["status"] === "moved_out") &&
+      isString(raw["createdAt"])
+    );
+  };
+  const validBill = (raw: unknown) => {
+    if (!isRecord(raw) || !Array.isArray(raw["extras"])) return false;
+    return (
+      isString(raw["tenantId"]) &&
+      isNullableString(raw["unitId"]) &&
+      isString(raw["tenantName"]) &&
+      isString(raw["unitName"]) &&
+      isString(raw["periodFrom"]) &&
+      isString(raw["periodTo"]) &&
+      isFiniteNumber(raw["elecPrev"]) &&
+      isFiniteNumber(raw["elecCurr"]) &&
+      isFiniteNumber(raw["elecRate"]) &&
+      isFiniteNumber(raw["waterPrev"]) &&
+      isFiniteNumber(raw["waterCurr"]) &&
+      isFiniteNumber(raw["waterRate"]) &&
+      isFiniteNumber(raw["rent"]) &&
+      raw["extras"].every(
+        (charge: unknown) =>
+          isRecord(charge) &&
+          isString(charge["id"]) &&
+          isString(charge["description"]) &&
+          isFiniteNumber(charge["amount"]),
+      ) &&
+      typeof raw["roundUtilities"] === "boolean" &&
+      isFiniteNumber(raw["elecCharge"]) &&
+      isFiniteNumber(raw["waterCharge"]) &&
+      isFiniteNumber(raw["total"]) &&
+      (raw["status"] === "paid" || raw["status"] === "unpaid") &&
+      isNullableString(raw["paidDate"]) &&
+      isString(raw["issuedDate"]) &&
+      isString(raw["createdAt"])
+    );
+  };
+  const validExpense = (raw: unknown) => {
+    if (!isRecord(raw)) return false;
+    return (
+      isString(raw["date"]) &&
+      isString(raw["category"]) &&
+      isNullableString(raw["unitId"]) &&
+      isString(raw["description"]) &&
+      isFiniteNumber(raw["amount"])
+    );
+  };
+
+  const units = value["units"] as unknown[];
+  const tenants = value["tenants"] as unknown[];
+  const bills = value["bills"] as unknown[];
+  const expenses = value["expenses"] as unknown[];
+  return (
+    units.every(validUnit) &&
+    tenants.every(validTenant) &&
+    bills.every(validBill) &&
+    expenses.every(validExpense) &&
+    (value["checksum"] === undefined || isString(value["checksum"]))
+  );
+}
+
+/** Reads legacy v1 backups and verifies the checksum on newer backup files. */
+export async function parseBackup(text: string): Promise<BackupFile | null> {
+  try {
+    if (!text.trim()) return null;
+    const raw: unknown = JSON.parse(text);
+    if (!isRecord(raw) || !isValidBackupPayload(raw)) return null;
+    if (raw.checksum !== undefined) {
+      if (!/^sha256:[a-f0-9]{64}$/.test(raw.checksum)) return null;
+      const { checksum, ...payload } = raw;
+      if (await backupChecksum(payload) !== checksum) return null;
+    }
+    return raw;
   } catch {
     return null;
   }
@@ -207,6 +372,14 @@ export function checkData(d: AppData): string[] {
     if (!tenantIds.has(b.tenantId)) problems.push(`${label}: its tenant record is missing.`);
     if (b.unitId && !unitIds.has(b.unitId)) problems.push(`${label}: its unit record is missing.`);
     if (b.status === "paid" && !b.paidDate) problems.push(`${label}: marked paid but has no paid date.`);
+  }
+  const billPeriods = new Set<string>();
+  for (const bill of d.bills) {
+    const key = `${bill.tenantId}\u0000${bill.periodFrom}\u0000${bill.periodTo}`;
+    if (billPeriods.has(key)) {
+      problems.push(`More than one bill exists for ${bill.tenantName} (${bill.periodFrom} to ${bill.periodTo}).`);
+    }
+    billPeriods.add(key);
   }
   for (const t of d.tenants) {
     if (t.unitId && !unitIds.has(t.unitId)) {

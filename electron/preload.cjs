@@ -21,6 +21,12 @@ contextBridge.exposeInMainWorld(
       load: () => ipcRenderer.invoke("db:load"),
       save: (data) => ipcRenderer.invoke("db:save", data, consumeCloseFlushRequest()),
       getPath: () => ipcRenderer.invoke("db:getPath", consumeCloseFlushRequest()),
+      reveal: () => ipcRenderer.invoke("db:reveal"),
+    }),
+    backup: Object.freeze({
+      save: (text, suggestedName) => ipcRenderer.invoke("backup:save", text, suggestedName),
+      open: () => ipcRenderer.invoke("backup:open"),
+      safetyCopy: (text) => ipcRenderer.invoke("backup:safetyCopy", text),
     }),
   }),
 );

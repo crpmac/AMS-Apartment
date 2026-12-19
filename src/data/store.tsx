@@ -11,6 +11,8 @@ interface Store {
   data: AppData;
   /** Apply one of the pure functions from actions.ts; the result is saved. */
   mutate: (change: (data: AppData) => AppData) => void;
+  replaceData: (change: (data: AppData) => AppData) => Promise<void>;
+  persistNow: () => Promise<void>;
   locked: boolean;
   unlock: (password: string) => boolean;
   lock: () => void;
@@ -78,6 +80,30 @@ export function DataProvider({
     return savedPending;
   }, [adapter]);
 
+  const persistNow = useCallback(async () => {
+    if (latestData.current) pendingSave.current = latestData.current;
+    await flushPendingSave();
+  }, [flushPendingSave]);
+
+  const replaceData = useCallback(
+    async (change: (current: AppData) => AppData) => {
+      const current = latestData.current;
+      if (!current) throw new Error("App data has not loaded yet.");
+      const next = change(current);
+      pendingSave.current = next;
+      try {
+        await flushPendingSave();
+      } catch (error) {
+        pendingSave.current = null;
+        lastSaveError.current = null;
+        throw error;
+      }
+      latestData.current = next;
+      setData(next);
+    },
+    [flushPendingSave],
+  );
+
   useEffect(() => {
     if (!data || !loaded.current) return;
     pendingSave.current = data;
@@ -140,8 +166,8 @@ export function DataProvider({
   const lock = useCallback(() => setLocked(true), []);
 
   const store = useMemo<Store | null>(
-    () => (data ? { data, mutate, locked, unlock, lock } : null),
-    [data, mutate, locked, unlock, lock],
+    () => (data ? { data, mutate, replaceData, persistNow, locked, unlock, lock } : null),
+    [data, mutate, replaceData, persistNow, locked, unlock, lock],
   );
 
   if (!store) return <>{fallback}</>;

@@ -9,6 +9,14 @@ The Electron app stores its data in a standard SQLite file at
 database is empty and the older browser storage contains AMS Apartment data,
 that data is imported once and the browser copy is left intact.
 
+## Backups and restore
+
+Backups are manual JSON files saved through the Windows Save dialog. Restore
+checks the backup format and checksum, asks before replacing records, and keeps
+the current password. Before a restore, Electron writes a safety copy of the
+current data under `data/before-restore/` beside the SQLite file and retains
+the three newest copies.
+
 ## Run the app
 
 ```powershell
