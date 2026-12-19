@@ -374,6 +374,7 @@ function createWindow() {
     height: 768,
     minWidth: 1100,
     minHeight: 700,
+    fullscreen: true,
     icon: APP_ICON,
     backgroundColor: APP_BACKGROUND,
     show: false,
@@ -397,8 +398,14 @@ function createWindow() {
     if (!isAllowedAppPage(url)) event.preventDefault();
   });
   window.webContents.on("before-input-event", (event, input) => {
-    if (app.isPackaged) return;
+    if (input.type !== "keyDown") return;
     const key = input.key.toLowerCase();
+    if (input.key === "F11") {
+      event.preventDefault();
+      window.setFullScreen(!window.isFullScreen());
+      return;
+    }
+    if (app.isPackaged) return;
     if (input.key === "F12" || (key === "i" && input.control && input.shift)) {
       event.preventDefault();
       window.webContents.toggleDevTools();
