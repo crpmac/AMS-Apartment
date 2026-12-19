@@ -4,7 +4,7 @@ AMS Apartment is an offline rent and utility billing app for a small apartment l
 
 ## Status
 
-The Windows installer is the remaining release step and has not been built yet.
+The Windows v1.0.0 installer has been built and is in the `release/` folder.
 
 ## Local data
 
@@ -36,7 +36,18 @@ Run the Electron desktop shell with:
 npm run electron:dev
 ```
 
-The `npm run electron:pack` and `npm run electron:build` packaging scripts are configured but reserved for the final build task.
+Build the unpacked Windows app with `npm run electron:pack`. Build the installer
+with:
+
+```powershell
+npm run electron:build
+```
+
+The installer is written to
+`release/AMS-Apartment-Setup-1.0.0.exe` (the version in the file name follows
+`package.json`). It is not code signed, so Windows SmartScreen may show an
+"unknown publisher" warning. Choose **More info**, then **Run anyway** if you
+trust the installer.
 
 ## Folder structure
 
