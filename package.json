@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "electron:dev": "concurrently --kill-others \"cross-env BROWSER=none vite --host localhost --port 5173 --strictPort\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:dev": "concurrently --kill-others --success first \"wait-on http://localhost:5173 && electron .\" \"cross-env BROWSER=none vite --host localhost --port 5173 --strictPort\"",
     "electron:pack": "npm run build && electron-builder --win --dir",
     "electron:build": "npm run build && electron-builder --win nsis"
   },
