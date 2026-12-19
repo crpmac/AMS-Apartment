@@ -7,7 +7,7 @@ import type { AppData, Bill, Settings, Tenant, Unit } from "./types";
 
 const plus = (iso: string, days: number) => format(addDays(parseISO(iso), days), "yyyy-MM-dd");
 
-/** Realistic example records so the app is not empty the first time it opens. */
+/** Example records used by tests. */
 export function sampleData(settings: Settings = DEFAULT_SETTINGS): AppData {
   const m0 = firstOfMonthISO(0);
   const m1 = firstOfMonthISO(-1);

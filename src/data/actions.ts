@@ -336,7 +336,19 @@ export async function parseBackup(text: string): Promise<BackupFile | null> {
 }
 
 /** Replaces all records with the backup. The current password is kept. */
+function newerBackupDate(current: string | null, restored: string | null): string | null {
+  if (!current) return restored;
+  if (!restored) return current;
+
+  const currentTime = Date.parse(current);
+  const restoredTime = Date.parse(restored);
+  if (!Number.isFinite(currentTime)) return Number.isFinite(restoredTime) ? restored : current;
+  if (!Number.isFinite(restoredTime)) return current;
+  return restoredTime > currentTime ? restored : current;
+}
+
 export function restoreBackup(d: AppData, backup: BackupFile): AppData {
+  const restoredBackupAt = backup.exportedAt ?? backup.settings.lastBackupAt;
   return {
     version: 1,
     units: backup.units,
@@ -347,6 +359,7 @@ export function restoreBackup(d: AppData, backup: BackupFile): AppData {
       ...DEFAULT_SETTINGS,
       ...backup.settings,
       password: d.settings.password,
+      lastBackupAt: newerBackupDate(d.settings.lastBackupAt, restoredBackupAt),
       isSample: false,
     },
   };

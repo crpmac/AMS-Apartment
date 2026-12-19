@@ -3,12 +3,11 @@ import { Banknote, Building2, CircleCheck, FilePlus2, HandCoins, PiggyBank, Tria
 import { toast } from "sonner";
 
 import waving from "@/assets/cinna-wave.png";
-import { useConfirm } from "@/components/app/confirm";
 import { Panel, PanelTitle, StatCard } from "@/components/app/kit";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { activeTenantOf, clearAll, setBillPaid } from "@/data/actions";
-import { currentMonthKey, daysSince, fmtMonth, fmtPeriod, monthKey, peso, todayISO } from "@/data/format";
+import { activeTenantOf, setBillPaid } from "@/data/actions";
+import { currentMonthKey, daysSince, fmtMonth, fmtPeriod, monthKey, peso, shouldShowBackupReminder, todayISO } from "@/data/format";
 import { useStore } from "@/data/store";
 import { pageHead } from "@/lib/head";
 
@@ -19,7 +18,6 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const { data, mutate } = useStore();
-  const confirm = useConfirm();
   const month = currentMonthKey();
 
   const unpaidBills = data.bills
@@ -35,20 +33,8 @@ function Dashboard() {
   const occupied = units.filter((u) => activeTenantOf(data, u.id)).length;
 
   const last = data.settings.lastBackupAt;
-  const needsBackup = !last || daysSince(last) >= 14;
   const hasRecords = data.units.length + data.tenants.length + data.bills.length + data.expenses.length > 0;
-
-  const clearSample = async () => {
-    const ok = await confirm({
-      title: "Clear the sample data?",
-      message: "All the example units, tenants, bills and expenses will be removed so you can start with your own.",
-      confirmLabel: "Clear sample data",
-      danger: true,
-    });
-    if (!ok) return;
-    mutate(clearAll);
-    toast.success("Sample data cleared. You can start adding your own.");
-  };
+  const needsBackup = shouldShowBackupReminder(last, hasRecords);
 
   return (
     <div className="grid gap-5">
@@ -64,17 +50,6 @@ function Dashboard() {
           </Link>
         </Button>
       </section>
-
-      {data.settings.isSample ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-primary-soft px-4 py-3 text-secondary-foreground">
-          <p className="text-base font-semibold">
-            You are looking at sample data, so you can see how the app works.
-          </p>
-          <Button variant="outline" onClick={() => void clearSample()}>
-            Clear sample data
-          </Button>
-        </div>
-      ) : null}
 
       {needsBackup && hasRecords ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-border bg-warning px-4 py-3 text-warning-foreground">

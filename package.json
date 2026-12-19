@@ -1,7 +1,10 @@
 {
   "name": "ams-apartment",
+  "productName": "AMS Apartment",
   "private": true,
   "version": "1.0.0",
+  "description": "Offline rent and utility billing for a small apartment landlord.",
+  "author": "AMS Apartment",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -95,7 +98,7 @@
   },
   "build": {
     "appId": "com.ams.apartment",
-    "productName": "AMS Apartment",
+    "copyright": "Copyright © 2026 AMS Apartment",
     "asarUnpack": [
       "node_modules/sql.js/dist/sql-wasm.wasm"
     ],

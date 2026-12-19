@@ -52,6 +52,10 @@ export function daysSince(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
 }
 
+export function shouldShowBackupReminder(lastBackupAt: string | null, hasRecords: boolean): boolean {
+  return hasRecords && (!lastBackupAt || daysSince(lastBackupAt) >= 14);
+}
+
 export function newId(): string {
   return crypto.randomUUID();
 }

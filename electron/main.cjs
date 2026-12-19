@@ -4,6 +4,18 @@ const fs = require("node:fs");
 const crypto = require("node:crypto");
 const { app, BrowserWindow, Menu, session, dialog, ipcMain, shell } = require("electron");
 const { openDatabase } = require("./db.cjs");
+const packageMetadata = require("../package.json");
+
+const PRODUCT_NAME = packageMetadata.productName;
+const DEV_USER_DATA_PATH =
+  !app.isPackaged && process.env.AMS_DEV_USER_DATA_PATH
+    ? path.resolve(process.env.AMS_DEV_USER_DATA_PATH)
+    : null;
+const APP_DATA_PATH =
+  DEV_USER_DATA_PATH ?? path.join(app.getPath("appData"), PRODUCT_NAME);
+const LEGACY_APP_DATA_PATH = path.join(app.getPath("appData"), packageMetadata.name);
+app.setName(PRODUCT_NAME);
+app.setPath("userData", APP_DATA_PATH);
 
 const DEV_URL = "http://localhost:5173";
 const APP_FILE = path.resolve(__dirname, "../dist/index.html");
@@ -36,6 +48,7 @@ if (!hasSingleInstanceLock) {
     configureRequestPolicy();
     configureDownloads();
     try {
+      await migrateLegacyData();
       const databasePath = path.join(
         app.getPath("userData"),
         "data",
@@ -70,6 +83,56 @@ if (!hasSingleInstanceLock) {
     );
     app.quit();
   });
+}
+
+async function migrateLegacyData() {
+  if (DEV_USER_DATA_PATH) return;
+
+  const legacyDataPath = path.join(LEGACY_APP_DATA_PATH, "data");
+  const newDataPath = path.join(APP_DATA_PATH, "data");
+  const legacyDatabasePath = path.join(legacyDataPath, "ams-apartment.sqlite");
+  const newDatabasePath = path.join(newDataPath, "ams-apartment.sqlite");
+
+  if (
+    path.resolve(LEGACY_APP_DATA_PATH).toLowerCase() === path.resolve(APP_DATA_PATH).toLowerCase() ||
+    (await pathExists(newDatabasePath)) ||
+    !(await pathExists(legacyDatabasePath))
+  ) {
+    return;
+  }
+
+  await fs.promises.mkdir(newDataPath, { recursive: true });
+  const legacySafetyCopies = path.join(legacyDataPath, "before-restore");
+  const newSafetyCopies = path.join(newDataPath, "before-restore");
+  if ((await pathExists(legacySafetyCopies)) && !(await pathExists(newSafetyCopies))) {
+    await fs.promises.cp(legacySafetyCopies, newSafetyCopies, {
+      recursive: true,
+      errorOnExist: true,
+    });
+  }
+
+  const temporaryPath = `${newDatabasePath}.migrating-${process.pid}`;
+  await fs.promises.copyFile(legacyDatabasePath, temporaryPath, fs.constants.COPYFILE_EXCL);
+  try {
+    await fs.promises.rename(temporaryPath, newDatabasePath);
+  } catch (error) {
+    try {
+      await fs.promises.unlink(temporaryPath);
+    } catch (cleanupError) {
+      if (cleanupError.code !== "ENOENT") throw cleanupError;
+    }
+    throw error;
+  }
+}
+
+async function pathExists(filePath) {
+  try {
+    await fs.promises.access(filePath);
+    return true;
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  }
 }
 
 function validateIpcSender(event) {
@@ -306,7 +369,7 @@ function isAllowedAppPage(urlString) {
 
 function createWindow() {
   const window = new BrowserWindow({
-    title: "AMS Apartment",
+    title: PRODUCT_NAME,
     width: 1366,
     height: 768,
     minWidth: 1100,

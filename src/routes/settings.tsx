@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CircleCheck, Download, FolderOpen, ShieldCheck, Sparkles, Trash2, TriangleAlert, Upload } from "lucide-react";
+import { CircleCheck, Download, FolderOpen, ShieldCheck, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { useConfirm } from "@/components/app/confirm";
@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { checkData, clearAll, parseBackup, restoreBackup, serializeBackup, updateSettings } from "@/data/actions";
 import { fmtDate, todayISO } from "@/data/format";
-import { sampleData } from "@/data/sample";
 import { useStore } from "@/data/store";
 import { pageHead } from "@/lib/head";
 
@@ -203,18 +202,6 @@ function SettingsPage() {
     toast.success("All data cleared.");
   };
 
-  const loadSample = async () => {
-    const ok = await confirm({
-      title: "Load sample data?",
-      message: "This replaces everything in the app now with example units, tenants, bills and expenses.",
-      confirmLabel: "Load sample data",
-      danger: true,
-    });
-    if (!ok) return;
-    mutate((d) => sampleData(d.settings));
-    toast.success("Sample data loaded.");
-  };
-
   return (
     <>
       <PageHeader title="Settings" />
@@ -328,16 +315,11 @@ function SettingsPage() {
         <Panel className="lg:col-span-2">
           <PanelTitle>Start over</PanelTitle>
           <p className="mb-3 text-base text-muted-foreground">
-            {s.isSample
-              ? "The app is showing sample data right now. Clear it when you are ready to add your own."
-              : "Remove all records, or bring back the sample data to practise."}
+            Remove every unit, tenant, bill and expense. Your password and settings stay.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="destructive" onClick={() => void clear()}>
-              <Trash2 /> {s.isSample ? "Clear sample data" : "Delete all data"}
-            </Button>
-            <Button variant="outline" onClick={() => void loadSample()}>
-              <Sparkles /> Load sample data
+              <Trash2 /> Delete all data
             </Button>
           </div>
         </Panel>

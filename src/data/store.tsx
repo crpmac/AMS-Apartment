@@ -2,10 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { sampleData } from "./sample";
 import { localAdapter } from "./storage";
 import type { StorageAdapter } from "./storage";
-import type { AppData } from "./types";
+import { emptyData, type AppData } from "./types";
 
 interface Store {
   data: AppData;
@@ -43,7 +42,7 @@ export function DataProvider({
     let cancelled = false;
     void adapter.load().then((stored) => {
       if (cancelled) return;
-      setData(stored ?? sampleData());
+      setData(stored ?? emptyData());
       loaded.current = true;
     }).catch((error: unknown) => {
       if (cancelled) return;

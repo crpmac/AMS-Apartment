@@ -87,7 +87,7 @@ export interface Settings {
   defaultWaterRate: number;
   password: string;
   lastBackupAt: string | null;
-  /** True while the app still shows the built-in sample data. */
+  /** Kept for compatibility with existing saved data and backups. */
   isSample: boolean;
 }
 

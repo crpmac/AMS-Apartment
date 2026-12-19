@@ -2,6 +2,10 @@
 
 AMS Apartment is an offline rent and utility billing app for a small apartment landlord. It keeps records on this computer and includes units, tenants, bills, expenses, reports, settings, printing, and PDF output.
 
+## Status
+
+The Windows installer is the remaining release step and has not been built yet.
+
 ## Local data
 
 The Electron app stores its data in a standard SQLite file at
