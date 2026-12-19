@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 
 import { AppShell } from "@/components/app/app-shell";
 import { ConfirmProvider } from "@/components/app/confirm";
+import { FullscreenControl } from "@/components/app/fullscreen-control";
 import { LockScreen, Splash } from "@/components/app/lock-screen";
 import { OutputProvider } from "@/components/app/output";
 import { Toaster } from "@/components/ui/sonner";
@@ -116,6 +117,7 @@ function RootComponent() {
           </OutputProvider>
         </ConfirmProvider>
       </DataProvider>
+      <FullscreenControl />
       <Toaster position="top-center" richColors closeButton />
     </>
   );

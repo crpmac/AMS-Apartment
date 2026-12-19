@@ -56,6 +56,7 @@ if (!hasSingleInstanceLock) {
       );
       database = await openDatabase(databasePath);
       registerDatabaseIpc();
+      registerWindowIpc();
     } catch (error) {
       dialog.showErrorBox(
         "Could not open the AMS Apartment database",
@@ -137,11 +138,22 @@ async function pathExists(filePath) {
 
 function validateIpcSender(event) {
   if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
-    throw new Error("This database request did not come from the AMS Apartment window.");
+    throw new Error("This request did not come from the AMS Apartment window.");
   }
   if (!event.senderFrame || !isAllowedAppPage(event.senderFrame.url)) {
-    throw new Error("This database request did not come from the app page.");
+    throw new Error("This request did not come from the app page.");
   }
+}
+
+function registerWindowIpc() {
+  ipcMain.handle("window:is-fullscreen", (event) => {
+    validateIpcSender(event);
+    return mainWindow.isFullScreen();
+  });
+  ipcMain.handle("window:exit-fullscreen", (event) => {
+    validateIpcSender(event);
+    mainWindow.setFullScreen(false);
+  });
 }
 
 function registerDatabaseIpc() {
@@ -375,7 +387,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 700,
     frame: false,
-    fullscreen: false,
+    fullscreen: true,
     icon: APP_ICON,
     backgroundColor: APP_BACKGROUND,
     show: false,

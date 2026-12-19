@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Sidebar>
 
         <SidebarInset className="min-w-0 bg-background">
-          <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-card/90 px-4 backdrop-blur-sm">
+          <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-card/90 pl-4 pr-44 backdrop-blur-sm">
             <SidebarTrigger className="h-10 w-10" />
             <p className="min-w-0 flex-1 truncate text-lg font-extrabold text-foreground">
               {data.settings.businessName}

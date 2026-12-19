@@ -28,6 +28,10 @@ contextBridge.exposeInMainWorld(
       open: () => ipcRenderer.invoke("backup:open"),
       safetyCopy: (text) => ipcRenderer.invoke("backup:safetyCopy", text),
     }),
+    window: Object.freeze({
+      isFullScreen: () => ipcRenderer.invoke("window:is-fullscreen"),
+      exitFullscreen: () => ipcRenderer.invoke("window:exit-fullscreen"),
+    }),
   }),
 );
 

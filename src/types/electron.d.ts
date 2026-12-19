@@ -27,6 +27,10 @@ declare global {
           { ok: true; path: string } | { ok: false; error: string }
         >;
       }>;
+      window: Readonly<{
+        isFullScreen(): Promise<boolean>;
+        exitFullscreen(): Promise<void>;
+      }>;
     }>;
   }
 }
