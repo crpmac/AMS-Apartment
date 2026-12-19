@@ -9,11 +9,21 @@ npm install
 npm run dev
 ```
 
+## Desktop development
+
+Run the Electron desktop shell with:
+
+```powershell
+npm run electron:dev
+```
+
+The `npm run electron:pack` and `npm run electron:build` packaging scripts are configured but reserved for the final build task.
+
 ## Folder structure
 
 - `src/` — React screens, shared components, data layer, styles, and tests
 - `public/` — local icons and fonts
-- `electron/` — future desktop shell
-- `build/` — future Windows installer resources
+- `electron/` — desktop main and preload processes
+- `build/` — Windows installer icon and resources
 - `docs/` — project documentation
 - `design-reference/` — original design reference

@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "electron:dev": "concurrently --kill-others \"cross-env BROWSER=none vite --host localhost --port 5173 --strictPort\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:pack": "npm run build && electron-builder --win --dir",
+    "electron:build": "npm run build && electron-builder --win nsis"
   },
   "main": "electron/main.cjs",
   "dependencies": {
