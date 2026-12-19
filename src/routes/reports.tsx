@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { downloadFile, PageHeader, Panel, PanelTitle, StatCard } from "@/components/app/kit";
 import { useOutput } from "@/components/app/output";
+import { PaginationControls } from "@/components/app/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,7 @@ import { currentMonthKey, fmtDate, fmtMonth, fmtPeriod, monthKey, peso, todayISO
 import { useStore } from "@/data/store";
 import type { Bill } from "@/data/types";
 import { pageHead } from "@/lib/head";
+import { usePaginatedItems } from "@/hooks/use-pagination";
 
 interface Search {
   month?: string;
@@ -93,6 +95,8 @@ function ReportsPage() {
   const allUnpaid = data.bills
     .filter((b) => b.status === "unpaid")
     .sort((a, b) => a.periodTo.localeCompare(b.periodTo));
+  const rowPages = usePaginatedItems(rows, month);
+  const unpaidPages = usePaginatedItems(allUnpaid);
 
   return (
     <>
@@ -134,7 +138,7 @@ function ReportsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((r) => (
+                {rowPages.items.map((r) => (
                   <TableRow key={r.id ?? "building"}>
                     <TableCell className="font-bold">{r.name}</TableCell>
                     <TableCell className="text-right tabular-nums">{peso(r.billed)}</TableCell>
@@ -155,6 +159,14 @@ function ReportsPage() {
               </TableFooter>
             </Table>
           )}
+          {rows.length > 0 ? (
+            <PaginationControls
+              page={rowPages.page}
+              pageCount={rowPages.pageCount}
+              totalItems={rowPages.totalItems}
+              onPageChange={rowPages.setPage}
+            />
+          ) : null}
         </Panel>
 
         <Panel>
@@ -181,7 +193,7 @@ function ReportsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {allUnpaid.map((b) => (
+                {unpaidPages.items.map((b) => (
                   <TableRow key={b.id}>
                     <TableCell className="font-bold">{b.tenantName}</TableCell>
                     <TableCell>{b.unitName}</TableCell>
@@ -192,6 +204,14 @@ function ReportsPage() {
               </TableBody>
             </Table>
           )}
+          {allUnpaid.length > 0 ? (
+            <PaginationControls
+              page={unpaidPages.page}
+              pageCount={unpaidPages.pageCount}
+              totalItems={unpaidPages.totalItems}
+              onPageChange={unpaidPages.setPage}
+            />
+          ) : null}
         </Panel>
 
         <Panel>

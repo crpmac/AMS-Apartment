@@ -7,6 +7,7 @@ import sitting from "@/assets/cinna-sit.png";
 import { BillList } from "@/components/app/bill-list";
 import { useConfirm } from "@/components/app/confirm";
 import { EmptyState, PageHeader, Pill } from "@/components/app/kit";
+import { PaginationControls } from "@/components/app/pagination";
 import { UnitFormDialog } from "@/components/app/unit-form";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +16,7 @@ import { fmtDate, peso } from "@/data/format";
 import { useStore } from "@/data/store";
 import type { Unit } from "@/data/types";
 import { pageHead } from "@/lib/head";
+import { usePaginatedItems } from "@/hooks/use-pagination";
 
 export const Route = createFileRoute("/units")({
   head: () => pageHead("Units", "The rooms and apartments you rent out, and who lives in each."),
@@ -31,6 +33,8 @@ function UnitsPage() {
 
   const active = data.units.filter((u) => !u.archived);
   const archived = data.units.filter((u) => u.archived);
+  const activePages = usePaginatedItems(active);
+  const archivedPages = usePaginatedItems(archived, showArchived ? "shown" : "hidden");
   const viewing = data.units.find((u) => u.id === viewId) ?? null;
 
   const openForm = (unit: Unit | null) => {
@@ -139,7 +143,15 @@ function UnitsPage() {
       ) : (
         <>
           {active.length > 0 ? (
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{active.map(card)}</ul>
+            <>
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{activePages.items.map(card)}</ul>
+              <PaginationControls
+                page={activePages.page}
+                pageCount={activePages.pageCount}
+                totalItems={activePages.totalItems}
+                onPageChange={activePages.setPage}
+              />
+            </>
           ) : (
             <p className="text-lg text-muted-foreground">All your units are archived.</p>
           )}
@@ -148,7 +160,17 @@ function UnitsPage() {
               <Button variant="ghost" onClick={() => setShowArchived((v) => !v)}>
                 <Archive /> {showArchived ? "Hide" : "Show"} archived units ({archived.length})
               </Button>
-              {showArchived ? <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{archived.map(card)}</ul> : null}
+              {showArchived ? (
+                <>
+                  <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{archivedPages.items.map(card)}</ul>
+                  <PaginationControls
+                    page={archivedPages.page}
+                    pageCount={archivedPages.pageCount}
+                    totalItems={archivedPages.totalItems}
+                    onPageChange={archivedPages.setPage}
+                  />
+                </>
+              ) : null}
             </div>
           ) : null}
         </>
@@ -169,6 +191,7 @@ function UnitDetail({ unit }: { unit: Unit }) {
   const { data } = useStore();
   const tenant = activeTenantOf(data, unit.id);
   const past = data.tenants.filter((t) => t.unitId === unit.id && t.status === "moved_out");
+  const pastPages = usePaginatedItems(past);
   const bills = data.bills.filter((b) => b.unitId === unit.id);
   return (
     <>
@@ -196,13 +219,19 @@ function UnitDetail({ unit }: { unit: Unit }) {
             <p className="text-base text-muted-foreground">No past tenants.</p>
           ) : (
             <ul className="list-disc pl-6 text-base">
-              {past.map((t) => (
+              {pastPages.items.map((t) => (
                 <li key={t.id}>
                   <b>{t.name}</b> · {fmtDate(t.moveInDate)} to {fmtDate(t.moveOutDate)}
                 </li>
               ))}
             </ul>
           )}
+          <PaginationControls
+            page={pastPages.page}
+            pageCount={pastPages.pageCount}
+            totalItems={pastPages.totalItems}
+            onPageChange={pastPages.setPage}
+          />
         </section>
         <section>
           <h3 className="mb-1 text-lg font-bold">Bills for this unit</h3>

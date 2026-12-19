@@ -6,6 +6,7 @@ import napping from "@/assets/cinna-sleep.png";
 import { useConfirm } from "@/components/app/confirm";
 import { Choice, copyText, EmptyState, PageHeader, Panel, StatCard } from "@/components/app/kit";
 import { useOutput } from "@/components/app/output";
+import { PaginationControls } from "@/components/app/pagination";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,6 +25,7 @@ import { fmtDate, fmtPeriod, monthKey, peso } from "@/data/format";
 import { useStore } from "@/data/store";
 import type { Bill } from "@/data/types";
 import { pageHead } from "@/lib/head";
+import { usePaginatedItems } from "@/hooks/use-pagination";
 
 interface Search {
   tenant?: string;
@@ -69,6 +71,10 @@ function BillsPage() {
     .filter((b) => !search.unit || b.unitId === search.unit)
     .filter((b) => !search.month || monthKey(b.periodTo) === search.month || monthKey(b.periodFrom) === search.month)
     .sort((a, b) => b.periodTo.localeCompare(a.periodTo) || a.tenantName.localeCompare(b.tenantName));
+  const billPages = usePaginatedItems(
+    bills,
+    `${search.tenant ?? ""}|${search.unit ?? ""}|${search.month ?? ""}`,
+  );
 
   const unpaid = bills.filter((b) => b.status === "unpaid").reduce((s, b) => s + b.total, 0);
   const collected = bills.filter((b) => b.status === "paid").reduce((s, b) => s + b.total, 0);
@@ -156,7 +162,7 @@ function BillsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {bills.map((b) => (
+                  {billPages.items.map((b) => (
                     <TableRow key={b.id}>
                       <TableCell className="whitespace-nowrap">
                         <Link
@@ -218,6 +224,14 @@ function BillsPage() {
                 </TableBody>
               </Table>
             )}
+            {bills.length > 0 ? (
+              <PaginationControls
+                page={billPages.page}
+                pageCount={billPages.pageCount}
+                totalItems={billPages.totalItems}
+                onPageChange={billPages.setPage}
+              />
+            ) : null}
           </Panel>
         </div>
       )}

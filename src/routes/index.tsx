@@ -4,12 +4,14 @@ import { toast } from "sonner";
 
 import waving from "@/assets/cinna-wave.png";
 import { Panel, PanelTitle, StatCard } from "@/components/app/kit";
+import { PaginationControls } from "@/components/app/pagination";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { activeTenantOf, setBillPaid } from "@/data/actions";
 import { currentMonthKey, daysSince, fmtMonth, fmtPeriod, monthKey, peso, shouldShowBackupReminder, todayISO } from "@/data/format";
 import { useStore } from "@/data/store";
 import { pageHead } from "@/lib/head";
+import { usePaginatedItems } from "@/hooks/use-pagination";
 
 export const Route = createFileRoute("/")({
   head: () => pageHead("Dashboard", "Unpaid bills, money collected, expenses and occupancy at a glance."),
@@ -23,6 +25,7 @@ function Dashboard() {
   const unpaidBills = data.bills
     .filter((b) => b.status === "unpaid")
     .sort((a, b) => a.periodTo.localeCompare(b.periodTo));
+  const unpaidPages = usePaginatedItems(unpaidBills);
   const unpaid = unpaidBills.reduce((s, b) => s + b.total, 0);
   const collected = data.bills
     .filter((b) => b.status === "paid" && monthKey(b.paidDate) === month)
@@ -92,7 +95,7 @@ function Dashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {unpaidBills.map((b) => (
+              {unpaidPages.items.map((b) => (
                 <TableRow key={b.id}>
                   <TableCell className="font-bold">
                     <Link to="/new-bill" search={{ edit: b.id }} className="text-primary underline-offset-4 hover:underline">
@@ -118,6 +121,14 @@ function Dashboard() {
             </TableBody>
           </Table>
         )}
+        {unpaidBills.length > 0 ? (
+          <PaginationControls
+            page={unpaidPages.page}
+            pageCount={unpaidPages.pageCount}
+            totalItems={unpaidPages.totalItems}
+            onPageChange={unpaidPages.setPage}
+          />
+        ) : null}
       </Panel>
     </div>
   );

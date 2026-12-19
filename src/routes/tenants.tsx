@@ -7,6 +7,7 @@ import waving from "@/assets/cinna-wave.png";
 import { BillList } from "@/components/app/bill-list";
 import { useConfirm } from "@/components/app/confirm";
 import { EmptyState, PageHeader, Panel, Pill } from "@/components/app/kit";
+import { PaginationControls } from "@/components/app/pagination";
 import { TenantFormDialog } from "@/components/app/tenant-form";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +17,7 @@ import { fmtDate, peso, todayISO } from "@/data/format";
 import { useStore } from "@/data/store";
 import type { Tenant } from "@/data/types";
 import { pageHead } from "@/lib/head";
+import { usePaginatedItems } from "@/hooks/use-pagination";
 
 export const Route = createFileRoute("/tenants")({
   head: () => pageHead("Tenants", "Your tenants, their units, rent and utility rates."),
@@ -34,6 +36,7 @@ function TenantsPage() {
   const tenants = [...data.tenants].sort(
     (a, b) => a.status.localeCompare(b.status) || a.name.localeCompare(b.name),
   );
+  const tenantPages = usePaginatedItems(tenants);
 
   const openForm = (tenant: Tenant | null) => {
     setEditing(tenant);
@@ -115,7 +118,7 @@ function TenantsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {tenants.map((t) => (
+              {tenantPages.items.map((t) => (
                 <TableRow key={t.id}>
                   <TableCell>
                     <button
@@ -152,6 +155,12 @@ function TenantsPage() {
               ))}
             </TableBody>
           </Table>
+          <PaginationControls
+            page={tenantPages.page}
+            pageCount={tenantPages.pageCount}
+            totalItems={tenantPages.totalItems}
+            onPageChange={tenantPages.setPage}
+          />
         </Panel>
       )}
 

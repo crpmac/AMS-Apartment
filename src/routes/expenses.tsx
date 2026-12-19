@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import napping from "@/assets/cinna-sleep.png";
 import { useConfirm } from "@/components/app/confirm";
 import { Choice, EmptyState, Field, NumField, PageHeader, Panel, toNum } from "@/components/app/kit";
+import { PaginationControls } from "@/components/app/pagination";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import { useStore } from "@/data/store";
 import { EXPENSE_CATEGORIES } from "@/data/types";
 import type { Expense, ExpenseCategory } from "@/data/types";
 import { pageHead } from "@/lib/head";
+import { usePaginatedItems } from "@/hooks/use-pagination";
 
 interface Search {
   month?: string;
@@ -47,6 +49,7 @@ function ExpensesPage() {
   const expenses = data.expenses
     .filter((e) => !month || monthKey(e.date) === month)
     .sort((a, b) => b.date.localeCompare(a.date));
+  const expensePages = usePaginatedItems(expenses, month ?? "");
   const total = expenses.reduce((s, e) => s + e.amount, 0);
 
   const openForm = (expense: Expense | null) => {
@@ -119,7 +122,7 @@ function ExpensesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {expenses.map((e) => (
+                {expensePages.items.map((e) => (
                   <TableRow key={e.id}>
                     <TableCell className="whitespace-nowrap">{fmtDate(e.date)}</TableCell>
                     <TableCell className="font-bold">{e.category}</TableCell>
@@ -141,6 +144,14 @@ function ExpensesPage() {
               </TableBody>
             </Table>
           )}
+          {expenses.length > 0 ? (
+            <PaginationControls
+              page={expensePages.page}
+              pageCount={expensePages.pageCount}
+              totalItems={expensePages.totalItems}
+              onPageChange={expensePages.setPage}
+            />
+          ) : null}
         </Panel>
       )}
 
