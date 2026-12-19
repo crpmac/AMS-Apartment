@@ -146,13 +146,9 @@ function validateIpcSender(event) {
 }
 
 function registerWindowIpc() {
-  ipcMain.handle("window:is-fullscreen", (event) => {
+  ipcMain.handle("window:quit", (event) => {
     validateIpcSender(event);
-    return mainWindow.isFullScreen();
-  });
-  ipcMain.handle("window:exit-fullscreen", (event) => {
-    validateIpcSender(event);
-    mainWindow.setFullScreen(false);
+    app.quit();
   });
 }
 

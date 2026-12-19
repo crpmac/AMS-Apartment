@@ -28,8 +28,7 @@ declare global {
         >;
       }>;
       window: Readonly<{
-        isFullScreen(): Promise<boolean>;
-        exitFullscreen(): Promise<void>;
+        quit(): Promise<void>;
       }>;
     }>;
   }
